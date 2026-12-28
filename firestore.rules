@@ -1,0 +1,348 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isSupportedModel(modelId) {
+      return modelId in [
+        'gemini-2.5-flash',
+        'gemini-2.5-pro',
+        'gemini-2.5-flash-lite'
+      ];
+    }
+
+    // 1. User Profiles (strictly owner-isolated PII)
+    function isValidUserProfile(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() <= 160 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+    }
+
+    // 2. User AI Settings (non-sensitive metadata ONLY; raw API keys forbidden)
+    // Clients can ONLY initialize as disconnected and update selectedModel.
+    // Verified fields (connected, status, keyLast4, credentialRef, lastValidatedAt)
+    // are written exclusively by the Cloud Run backend via Firebase Admin SDK.
+    function isValidAiSettingsBase(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.connected is bool &&
+             data.status in ['unknown', 'disconnected', 'connected', 'invalid_or_revoked'] &&
+             isSupportedModel(data.selectedModel) &&
+             !('apiKey' in data) &&
+             !('rawKey' in data) &&
+             !('geminiApiKey' in data) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /user_ai_settings/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'connected', 'status', 'selectedModel', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'connected', 'status', 'selectedModel', 'createdAt', 'updatedAt']) &&
+                       incoming().connected == false &&
+                       incoming().status == 'disconnected' &&
+                       isValidAiSettingsBase(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidAiSettingsBase(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['selectedModel', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // 3. Published Story Catalog (read-only for signed-in users; curated via backend/Admin SDK)
+    match /stories/{storyId} {
+      allow get: if isSignedIn() && isValidId(storyId) && existing().status == 'published';
+      allow list: if isSignedIn() && existing().status == 'published';
+      allow create, update, delete: if false;
+    }
+
+    // 4. User-owned Characters
+    function isValidCharacter(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 1000 &&
+             (!('personality' in data) || (data.personality is string && data.personality.size() <= 1000)) &&
+             (!('backstory' in data) || (data.backstory is string && data.backstory.size() <= 2000)) &&
+             (!('dialogueStyle' in data) || (data.dialogueStyle is string && data.dialogueStyle.size() <= 600)) &&
+             (!('motivations' in data) || (data.motivations is string && data.motivations.size() <= 600)) &&
+             (!('portraitUrl' in data) || (data.portraitUrl is string && data.portraitUrl.size() <= 500)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /characters/{characterId} {
+      allow get: if isSignedIn() && isValidId(characterId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(characterId) &&
+                       incoming().keys().hasAll(['userId', 'name', 'description', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'description', 'personality', 'backstory', 'dialogueStyle', 'motivations', 'portraitUrl', 'createdAt', 'updatedAt']) &&
+                       isValidCharacter(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(characterId) &&
+                       isValidCharacter(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['name', 'description', 'personality', 'backstory', 'dialogueStyle', 'motivations', 'portraitUrl', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(characterId) && existing().userId == request.auth.uid;
+    }
+
+    // 5. Story Sessions & Paginated Messages
+    function isValidStorySession(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.storyId is string && isValidId(data.storyId) &&
+             data.currentSceneId is string && isValidId(data.currentSceneId) &&
+             data.status in ['active', 'completed', 'archived'] &&
+             (!('summaryMemory' in data) || (data.summaryMemory is string && data.summaryMemory.size() <= 4000)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /story_sessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(sessionId) &&
+                       incoming().keys().hasAll(['userId', 'storyId', 'currentSceneId', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'storyId', 'currentSceneId', 'status', 'summaryMemory', 'createdAt', 'updatedAt']) &&
+                       isValidStorySession(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(sessionId) &&
+                       isValidStorySession(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().storyId == existing().storyId &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().status != 'completed' &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['currentSceneId', 'status', 'summaryMemory', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(sessionId) && existing().userId == request.auth.uid;
+
+      function isValidStoryMessage(data) {
+        return data.userId is string &&
+               data.userId == request.auth.uid &&
+               data.role in ['user', 'assistant', 'narrator', 'system'] &&
+               data.speakerName is string && data.speakerName.size() >= 1 && data.speakerName.size() <= 80 &&
+               data.content is string && data.content.size() >= 1 && data.content.size() <= 8000 &&
+               data.sequenceNumber is int && data.sequenceNumber >= 0 &&
+               isValidTimestamp(data.createdAt);
+      }
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(sessionId) && isValidId(messageId) && existing().userId == request.auth.uid;
+        allow list: if isSignedIn() && isValidId(sessionId) && existing().userId == request.auth.uid;
+
+        allow create: if isSignedIn() &&
+                         isValidId(sessionId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['userId', 'role', 'speakerName', 'content', 'sequenceNumber', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'role', 'speakerName', 'content', 'sequenceNumber', 'createdAt']) &&
+                         isValidStoryMessage(incoming()) &&
+                         get(/databases/$(database)/documents/story_sessions/$(sessionId)).data.userId == request.auth.uid;
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(sessionId) && isValidId(messageId) && existing().userId == request.auth.uid;
+      }
+    }
+
+    // 6. Character Memories
+    function isValidCharacterMemory(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.characterId is string && isValidId(data.characterId) &&
+             data.sessionId is string && isValidId(data.sessionId) &&
+             data.memoryText is string && data.memoryText.size() >= 1 && data.memoryText.size() <= 1000 &&
+             data.importance is int && data.importance >= 1 && data.importance <= 10 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /character_memories/{memoryId} {
+      allow get: if isSignedIn() && isValidId(memoryId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(memoryId) &&
+                       incoming().keys().hasAll(['userId', 'characterId', 'sessionId', 'memoryText', 'importance', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'characterId', 'sessionId', 'memoryText', 'importance', 'createdAt', 'updatedAt']) &&
+                       isValidCharacterMemory(incoming());
+      allow update: if isSignedIn() && isValidId(memoryId) &&
+                       isValidCharacterMemory(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['memoryText', 'importance', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(memoryId) && existing().userId == request.auth.uid;
+    }
+
+    // 7. Relationship States
+    function isValidRelationshipState(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.sessionId is string && isValidId(data.sessionId) &&
+             data.characterId is string && isValidId(data.characterId) &&
+             data.stageLabel is string && data.stageLabel.size() >= 1 && data.stageLabel.size() <= 60 &&
+             data.trustScore is int && data.trustScore >= -100 && data.trustScore <= 100 &&
+             (!('emotionalState' in data) || (data.emotionalState is string && data.emotionalState.size() <= 60)) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /relationship_states/{stateId} {
+      allow get: if isSignedIn() && isValidId(stateId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(stateId) &&
+                       incoming().keys().hasAll(['userId', 'sessionId', 'characterId', 'stageLabel', 'trustScore', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'sessionId', 'characterId', 'stageLabel', 'trustScore', 'emotionalState', 'updatedAt']) &&
+                       isValidRelationshipState(incoming());
+      allow update: if isSignedIn() && isValidId(stateId) &&
+                       isValidRelationshipState(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['stageLabel', 'trustScore', 'emotionalState', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(stateId) && existing().userId == request.auth.uid;
+    }
+
+    // 8. World States
+    function isValidWorldState(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.sessionId is string && isValidId(data.sessionId) &&
+             data.currentLocation is string && data.currentLocation.size() >= 1 && data.currentLocation.size() <= 120 &&
+             (!('timeOfDay' in data) || (data.timeOfDay is string && data.timeOfDay.size() <= 40)) &&
+             (!('activeFlags' in data) || (data.activeFlags is list && data.activeFlags.size() <= 50 && (data.activeFlags.size() == 0 || data.activeFlags[0] is string))) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /world_states/{stateId} {
+      allow get: if isSignedIn() && isValidId(stateId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(stateId) &&
+                       incoming().keys().hasAll(['userId', 'sessionId', 'currentLocation', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'sessionId', 'currentLocation', 'timeOfDay', 'activeFlags', 'updatedAt']) &&
+                       isValidWorldState(incoming());
+      allow update: if isSignedIn() && isValidId(stateId) &&
+                       isValidWorldState(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['currentLocation', 'timeOfDay', 'activeFlags', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(stateId) && existing().userId == request.auth.uid;
+    }
+
+    // 9. Scene Checkpoints
+    function isValidSceneCheckpoint(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.sessionId is string && isValidId(data.sessionId) &&
+             data.sceneTitle is string && data.sceneTitle.size() >= 1 && data.sceneTitle.size() <= 120 &&
+             data.summarySnapshot is string && data.summarySnapshot.size() >= 1 && data.summarySnapshot.size() <= 2000 &&
+             data.messageSequence is int && data.messageSequence >= 0 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    match /scene_checkpoints/{checkpointId} {
+      allow get: if isSignedIn() && isValidId(checkpointId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(checkpointId) &&
+                       incoming().keys().hasAll(['userId', 'sessionId', 'sceneTitle', 'summarySnapshot', 'messageSequence', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'sessionId', 'sceneTitle', 'summarySnapshot', 'messageSequence', 'createdAt']) &&
+                       isValidSceneCheckpoint(incoming());
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(checkpointId) && existing().userId == request.auth.uid;
+    }
+
+    // 10. User Creations (Creator Studio)
+    function isValidUserCreation(data) {
+      return data.userId is string &&
+             data.userId == request.auth.uid &&
+             data.kind in ['story', 'character', 'world'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.premise is string && data.premise.size() >= 1 && data.premise.size() <= 3000 &&
+             (!('genre' in data) || (data.genre is string && data.genre.size() <= 40)) &&
+             data.status in ['draft', 'saved', 'published'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /user_creations/{creationId} {
+      allow get: if isSignedIn() && isValidId(creationId) && existing().userId == request.auth.uid;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+      allow create: if isSignedIn() && isValidId(creationId) &&
+                       incoming().keys().hasAll(['userId', 'kind', 'title', 'premise', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'kind', 'title', 'premise', 'genre', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidUserCreation(incoming());
+      allow update: if isSignedIn() && isValidId(creationId) &&
+                       isValidUserCreation(incoming()) &&
+                       existing().userId == request.auth.uid &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['title', 'premise', 'genre', 'status', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(creationId) && existing().userId == request.auth.uid;
+    }
+  }
+}

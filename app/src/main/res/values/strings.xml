@@ -1,0 +1,83 @@
+<resources>
+    <string name="app_name">Afterdark</string>
+    <string name="brand_wordmark">AFTERDARK</string>
+    <string name="brand_tagline">Where every whisper writes the next chapter.</string>
+
+    <!-- Onboarding -->
+    <string name="onboarding_skip">Skip</string>
+    <string name="onboarding_next">Continue</string>
+    <string name="onboarding_get_started">Enter Afterdark</string>
+    <string name="onboarding_title_1">Stories That Breathe With You</string>
+    <string name="onboarding_body_1">Step into noir mysteries, velvet romances, and mythic realms shaped in real time by every word you speak.</string>
+    <string name="onboarding_title_2">Characters With Real Memory</string>
+    <string name="onboarding_body_2">Converse naturally with cast members who remember your choices, hold grudges, earn trust, and evolve across chapters.</string>
+    <string name="onboarding_title_3">Your Key, Your Sanctuary</string>
+    <string name="onboarding_body_3">Sign in with Google and connect your own Gemini API key once—encrypted on the server, isolated to your account, never shared.</string>
+
+    <!-- Auth -->
+    <string name="auth_headline">Step Behind the Velvet Curtain</string>
+    <string name="auth_subtitle">Sign in with Google to save your stories, custom characters, and encrypted AI connection across sessions.</string>
+    <string name="auth_sign_in_google">Sign in with Google</string>
+    <string name="auth_disclosure">Google Sign-In authenticates your Afterdark account only. You will connect your personal Gemini API key next.</string>
+    <string name="auth_error_missing_config">Google Sign-In configuration is missing from this build.</string>
+    <string name="auth_error_unexpected_credential">Unexpected credential returned. Please try again.</string>
+    <string name="auth_error_no_activity">Unable to launch sign-in right now. Please reopen the app.</string>
+    <string name="auth_checking_session">Opening your sanctuary…</string>
+
+    <!-- Gemini Key Connection -->
+    <string name="gemini_heading">Connect Your Gemini AI</string>
+    <string name="gemini_description">Bring your own Gemini API key to power your stories and characters.</string>
+    <string name="gemini_key_label">Gemini API Key</string>
+    <string name="gemini_key_placeholder">Paste your AI Studio key</string>
+    <string name="gemini_show_key">Show API key</string>
+    <string name="gemini_hide_key">Hide API key</string>
+    <string name="gemini_connect_cta">Connect</string>
+    <string name="gemini_connecting">Validating key…</string>
+    <string name="gemini_get_key_link">Get your API key</string>
+    <string name="gemini_privacy_title">Private &amp; encrypted by design</string>
+    <string name="gemini_privacy_body">Your key is sent over HTTPS with your Firebase ID token, validated directly against the Gemini API, and encrypted server-side with Cloud KMS. Raw keys are never stored in Firestore, device backups, or logs.</string>
+    <string name="gemini_browse_without_key">Browse without AI for now</string>
+    <string name="gemini_success_title">Gemini Connected</string>
+    <string name="gemini_success_body">Your personal key is verified and encrypted. Interactive storytelling is unlocked.</string>
+    <string name="gemini_error_empty">Please enter your Gemini API key.</string>
+    <string name="gemini_error_format">That does not look like a valid Gemini API key. Check for missing characters or extra spaces.</string>
+    <string name="gemini_error_backend_unconfigured">Secure backend URL is not configured in this build. Deploy the Cloud Run service in /backend and set AFTERDARK_BACKEND_URL in .env to enable live validation.</string>
+    <string name="gemini_continue_home">Continue to Afterdark</string>
+    <string name="gemini_status_reauth_required">Your stored Gemini key is no longer valid or was revoked. Please connect a replacement key to continue playing.</string>
+
+    <!-- Home Shell (Phase 1) -->
+    <string name="home_greeting_morning">Good morning</string>
+    <string name="home_greeting_evening">Good evening</string>
+    <string name="home_greeting_late">After hours</string>
+    <string name="home_featured_badge">PREVIEW CHAPTER</string>
+    <string name="home_featured_title">Letters From Midnight Rain</string>
+    <string name="home_featured_desc">A forgotten envelope arrives at the clocktower cafe—and the signature matches yours, dated three nights from now.</string>
+    <string name="home_genres_title">Explore Genres</string>
+    <string name="home_phase1_title">Phase 1 Foundation Ready</string>
+    <string name="home_phase1_body">Google Sign-In, Firestore metadata sync, Room persistence, Cloud Run BYOK backend scaffold, and Gemini key onboarding are wired. Story discovery and the live narrative engine arrive next.</string>
+    <string name="home_manage_gemini">Manage Gemini</string>
+    <string name="home_connect_gemini_cta">Connect Key</string>
+    <string name="home_ai_locked_notice">AI storytelling remains paused until a valid personal Gemini API key is connected.</string>
+    <string name="home_ai_connected_notice">Connected · Ready for %1$s</string>
+
+    <!-- Gemini & Account Settings -->
+    <string name="settings_title">Account &amp; Gemini AI</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_account_section">Google Account</string>
+    <string name="settings_connection_section">Gemini API Connection</string>
+    <string name="settings_status_connected">Connected</string>
+    <string name="settings_status_disconnected">Not connected</string>
+    <string name="settings_status_invalid">Replacement required</string>
+    <string name="settings_status_backend_pending">Backend URL required</string>
+    <string name="settings_test_connection">Test connection</string>
+    <string name="settings_replace_key">Replace API key</string>
+    <string name="settings_disconnect">Disconnect Gemini</string>
+    <string name="settings_model_section">Preferred Gemini Model</string>
+    <string name="settings_sign_out">Sign out</string>
+    <string name="settings_disconnect_confirm_title">Disconnect Gemini Key?</string>
+    <string name="settings_disconnect_confirm_body">This removes your encrypted credential from the backend vault and pauses interactive AI storytelling until you connect a new key.</string>
+    <string name="settings_cancel">Cancel</string>
+    <string name="settings_key_ending">Key ending in ••••%1$s</string>
+    <string name="settings_last_validated">Verified %1$s</string>
+    <string name="settings_no_backend_note">Backend endpoint not set. Configure AFTERDARK_BACKEND_URL in .env once /backend is deployed to Cloud Run.</string>
+</resources>

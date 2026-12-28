@@ -1,0 +1,6 @@
+{
+  "name": "Afterdark",
+  "description": "An immersive interactive AI storytelling and roleplay app powered by your personal Gemini API key.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

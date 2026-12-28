@@ -1,0 +1,17 @@
+{
+  "name": "afterdark-byok-backend",
+  "version": "1.0.0",
+  "description": "Secure Cloud Run backend for AFTERDARK personal Gemini API key validation and Cloud KMS encrypted vaulting.",
+  "main": "src/index.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "@google-cloud/kms": "^4.4.0",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "firebase-admin": "^13.1.0",
+    "helmet": "^8.0.0"
+  }
+}

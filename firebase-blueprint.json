@@ -1,0 +1,218 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile scoped to Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase UID." },
+        "displayName": { "type": "string", "description": "Display name (1-80 chars)." },
+        "email": { "type": "string", "description": "Google account email (<=160 chars)." },
+        "photoUrl": { "type": "string", "format": "uri", "description": "Optional profile photo URL (<=500 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "UserAiSettings": {
+      "title": "UserAiSettings",
+      "description": "Non-sensitive Gemini API connection metadata. Raw API keys are strictly prohibited and stored encrypted via Cloud KMS in the backend vault.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase UID." },
+        "connected": { "type": "boolean", "description": "Server-managed flag indicating a validated encrypted key exists." },
+        "status": { "type": "string", "enum": ["unknown", "disconnected", "connected", "invalid_or_revoked"], "description": "Connection status." },
+        "keyLast4": { "type": "string", "description": "Server-written last 4 characters for display only." },
+        "credentialRef": { "type": "string", "description": "Server-written opaque backend vault reference ID." },
+        "selectedModel": { "type": "string", "enum": ["gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.5-flash-lite"], "description": "User-selected Gemini model." },
+        "lastValidatedAt": { "type": "string", "format": "date-time", "description": "Server-written validation timestamp." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "connected", "status", "selectedModel", "createdAt", "updatedAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "Curated or published interactive story catalog entry.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Story title." },
+        "summary": { "type": "string", "description": "Short synopsis." },
+        "genre": { "type": "string", "description": "Primary genre." },
+        "status": { "type": "string", "enum": ["draft", "published", "completed"] },
+        "coverUrl": { "type": "string", "format": "uri" },
+        "authorId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "summary", "genre", "status", "createdAt", "updatedAt"]
+    },
+    "Character": {
+      "title": "Character",
+      "description": "AI storytelling character profile.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "personality": { "type": "string" },
+        "backstory": { "type": "string" },
+        "dialogueStyle": { "type": "string" },
+        "motivations": { "type": "string" },
+        "portraitUrl": { "type": "string", "format": "uri" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "description", "createdAt", "updatedAt"]
+    },
+    "StorySession": {
+      "title": "StorySession",
+      "description": "User-owned interactive story playthrough session.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "storyId": { "type": "string" },
+        "currentSceneId": { "type": "string" },
+        "status": { "type": "string", "enum": ["active", "completed", "archived"] },
+        "summaryMemory": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "storyId", "currentSceneId", "status", "createdAt", "updatedAt"]
+    },
+    "StoryMessage": {
+      "title": "StoryMessage",
+      "description": "Single dialogue or narration entry in a story session.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "assistant", "narrator", "system"] },
+        "speakerName": { "type": "string" },
+        "content": { "type": "string" },
+        "sequenceNumber": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "speakerName", "content", "sequenceNumber", "createdAt"]
+    },
+    "CharacterMemory": {
+      "title": "CharacterMemory",
+      "description": "Long-term memory facts held by a character for a user session.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "characterId": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "memoryText": { "type": "string" },
+        "importance": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "characterId", "sessionId", "memoryText", "importance", "createdAt", "updatedAt"]
+    },
+    "RelationshipState": {
+      "title": "RelationshipState",
+      "description": "Dynamic trust/affinity state between user and character.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "characterId": { "type": "string" },
+        "stageLabel": { "type": "string" },
+        "trustScore": { "type": "integer" },
+        "emotionalState": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sessionId", "characterId", "stageLabel", "trustScore", "updatedAt"]
+    },
+    "WorldState": {
+      "title": "WorldState",
+      "description": "Persistent world flags, events, and decisions for a session.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "currentLocation": { "type": "string" },
+        "timeOfDay": { "type": "string" },
+        "activeFlags": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sessionId", "currentLocation", "updatedAt"]
+    },
+    "SceneCheckpoint": {
+      "title": "SceneCheckpoint",
+      "description": "Branchable narrative checkpoint for replay.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "sceneTitle": { "type": "string" },
+        "summarySnapshot": { "type": "string" },
+        "messageSequence": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "sessionId", "sceneTitle", "summarySnapshot", "messageSequence", "createdAt"]
+    },
+    "UserCreation": {
+      "title": "UserCreation",
+      "description": "Custom story or world drafted in the Creator Studio.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "kind": { "type": "string", "enum": ["story", "character", "world"] },
+        "title": { "type": "string" },
+        "premise": { "type": "string" },
+        "genre": { "type": "string" },
+        "status": { "type": "string", "enum": ["draft", "saved", "published"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "kind", "title", "premise", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profile."
+    },
+    "/user_ai_settings/{userId}": {
+      "schema": { "$ref": "#/entities/UserAiSettings" },
+      "description": "Non-sensitive Gemini API key connection metadata (no raw keys)."
+    },
+    "/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/Story" },
+      "description": "Published interactive story catalog (read-only to signed-in users)."
+    },
+    "/characters/{characterId}": {
+      "schema": { "$ref": "#/entities/Character" },
+      "description": "User-owned custom characters."
+    },
+    "/story_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/StorySession" },
+      "description": "User-owned interactive story sessions."
+    },
+    "/story_sessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/StoryMessage" },
+      "description": "Paginated messages inside a story session (userId denormalized)."
+    },
+    "/character_memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/CharacterMemory" },
+      "description": "User-scoped long-term character memories."
+    },
+    "/relationship_states/{stateId}": {
+      "schema": { "$ref": "#/entities/RelationshipState" },
+      "description": "User-scoped relationship state snapshots."
+    },
+    "/world_states/{stateId}": {
+      "schema": { "$ref": "#/entities/WorldState" },
+      "description": "User-scoped world state flags."
+    },
+    "/scene_checkpoints/{checkpointId}": {
+      "schema": { "$ref": "#/entities/SceneCheckpoint" },
+      "description": "User-scoped scene replay checkpoints."
+    },
+    "/user_creations/{creationId}": {
+      "schema": { "$ref": "#/entities/UserCreation" },
+      "description": "User-authored Creator Studio drafts and creations."
+    }
+  }
+}
